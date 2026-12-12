@@ -82,18 +82,21 @@ def describe_image(image_bytes: bytes, source: str, ext: str = "png") -> str:
 # ---------- one parser per file type ----------
 def parse_docx(path: Path):
     """Word: walk paragraphs and tables in reading order, group text under its heading,
-    keep every table as its own section, and read embedded images."""
+    keep every table as its own section, and read embedded images in place."""
     from docx import Document
     from docx.table import Table
     from docx.text.paragraph import Paragraph
 
     doc = Document(path)
     sections, heading, buffer = [], "Introduction", []
+    has_image = [False]
 
     def flush():
         if buffer:
-            sections.append(make(f"{heading}\n" + "\n".join(buffer), path.name, f"section: {heading}", "text"))
+            kind = "image" if has_image[0] else "text"
+            sections.append(make(f"{heading}\n" + "\n".join(buffer), path.name, f"section: {heading}", kind))
             buffer.clear()
+            has_image[0] = False
 
     for block in doc.element.body.iterchildren():
         tag = block.tag.split("}")[-1]
@@ -105,6 +108,13 @@ def parse_docx(path: Path):
                 heading = text
             elif text:
                 buffer.append(text)
+            # An image (chart, scanned table) is kept INSIDE the section where it appears,
+            # so its numbers stay next to the heading and text that explain them.
+            for rid in block.xpath(".//a:blip/@r:embed"):
+                part = doc.part.related_parts[rid]
+                ext = part.content_type.split("/")[-1]
+                buffer.append(f"[Image in this section]\n{describe_image(part.blob, path.name, ext)}")
+                has_image[0] = True
         elif tag == "tbl":
             flush()
             t = Table(block, doc)
@@ -112,14 +122,6 @@ def parse_docx(path: Path):
             if md:
                 sections.append(make(f"Table under '{heading}':\n{md}", path.name, f"table: {heading}", "table"))
     flush()
-
-    # images inside the Word file (charts, scanned pages, logos)
-    for rel in doc.part.rels.values():
-        if "image" in rel.reltype:
-            blob = rel.target_part.blob
-            ext = rel.target_part.content_type.split("/")[-1]
-            sections.append(make(f"Image in document:\n{describe_image(blob, path.name, ext)}",
-                                 path.name, "embedded image", "image"))
     return sections
 
 

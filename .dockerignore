@@ -1,0 +1,8 @@
+.env
+venv/
+__pycache__/
+logs/
+chroma_db/
+chunks.json
+parsed_sections.json
+.git/

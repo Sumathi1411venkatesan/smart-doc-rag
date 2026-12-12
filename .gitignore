@@ -6,3 +6,4 @@ __pycache__/
 chroma_db/
 parsed_sections.json
 chunks.json
+logs/

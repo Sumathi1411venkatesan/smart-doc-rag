@@ -8,3 +8,6 @@ pdfplumber
 pillow
 streamlit
 python-dotenv
+fastapi
+uvicorn
+requests

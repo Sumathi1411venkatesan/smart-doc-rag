@@ -40,10 +40,12 @@ HELP_WORDS = ["what can you do", "help", "who are you", "how to use"]
 BANKING = ["bank", "loan", "deposit", "kyc", "aml", "credit card", "card", "balance sheet", "profit",
            "npa", "interest", "fd", "fixed deposit", "cheque", "branch", "savings", "refund", "locker",
            "demand draft", "account", "income statement", "assets", "liabilities", "ctr", "fiu",
+           "balance", "transaction", "upi", "atm",
            "suspicious", "money laundering"]
 HEALTH = ["hospital", "patient", "insurance", "claim", "icu", "surgery", "discharge", "admission",
           "health", "doctor", "room rent", "maternity", "premium", "tariff", "test", "delivery",
-          "cataract", "knee", "waiting period", "visitor", "visiting", "co-payment", "plan"]
+          "cataract", "knee", "waiting period", "visitor", "visiting", "appointment", "cardiology",
+          "orthopedic", "specialist", "slot", "medicine", "booking", "dr.", "dr ", "co-payment", "plan"]
 NUMBER_WORDS = ["how much", "how many", "total", "amount", "rate", "price", "cost", "charge", "fee",
                 "balance sheet", "income statement", "profit", "percentage", "%", "compare", "list",
                 "table", "per day", "limit", "premium"]

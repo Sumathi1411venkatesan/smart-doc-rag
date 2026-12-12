@@ -10,7 +10,8 @@ Steps for one question:
 1. Vector search in ChromaDB (top 10 children), filtered by domain from the intent.
 2. BM25 keyword search over the same children (top 10), same filter.
 3. Merge both lists with Reciprocal Rank Fusion: score = sum of 1 / (60 + rank).
-4. If the user wants numbers, give table chunks a small boost.
+4. If the user wants numbers, give table and image chunks a small boost
+   (images are often charts or scanned tables full of numbers).
 5. Map children to their PARENT chunks, remove duplicates, return the top parents.
 """
 import json
@@ -101,7 +102,7 @@ def retrieve(question, domain="any", wants_numbers=False, top_parents=TOP_PARENT
     child_by_id = {c["child_id"]: c for c in CHILDREN}
     if wants_numbers:
         for cid in fused:
-            if child_by_id[cid]["kind"] == "table":
+            if child_by_id[cid]["kind"] in ("table", "image"):
                 fused[cid] *= TABLE_BOOST
 
     # children -> parents (keep the best score per parent)

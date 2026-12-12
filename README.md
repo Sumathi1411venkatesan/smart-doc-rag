@@ -1,93 +1,103 @@
-# Smart Document Assistant — Multi-format RAG for Banking & Healthcare
+# Smart Document Assistant → Bank & Hospital AI Agents
 
-Ask questions in plain words across a folder of mixed company documents — Word, PDF, Excel, PowerPoint, text and images — and get a grounded answer with its exact source. No file names needed.
+An end-to-end GenAI project for **banking and healthcare**, built in two layers:
 
-> "Give me the balance sheet" → finds the right Excel sheet, returns the table, and cites `Horizon_Bank_Financials_FY2025.xlsx — sheet: Balance Sheet`.
+1. **Multi-format RAG** — ask questions in plain English across Word, PDF, Excel, PowerPoint, text and images, and get grounded answers with exact sources.
+2. **Multi-agent system** — a router, banking and hospital agents (documents + live APIs), and a reviewer agent; actions that change data wait for **human approval**; voice in and out; deployed as a monitored web service.
+
+> "Give me the balance sheet" → finds the right Excel sheet and cites it.
+> "Book Dr. Anand on 14 December at 11:30 for Ravi Kumar" → finds the slot, **asks for approval**, then books it and writes an audit trail.
+
+All data and APIs are fictional (Horizon Bank, CarePlus Hospital).
 
 ## The business problem
 
-Bank and hospital staff lose time searching hundreds of policy documents, reports and spreadsheets. Answers are scattered across formats: a fee in a scanned notice, a figure in an Excel sheet, a rule inside a table in a Word file. A wrong answer is a compliance risk.
+Bank and hospital staff lose time searching scattered documents and switching between systems. Answers hide in a spreadsheet cell, a table inside a Word report or a scanned notice. Wrong answers are a compliance risk, and automated actions on customer data need control.
 
 ## The solution
 
-One assistant that reads every document in the folder, understands the question, finds the right place (even a table cell or a number inside a chart image), and answers only from the documents, with the source shown. Customer data typed into a question is masked before it reaches the AI model.
-
-**Value:** faster service, consistent answers, audit-ready sources, and no customer data sent outside.
+One assistant that reads every document, talks to live systems, checks its own work, and never changes data without a human approving it. Customer data is masked before it reaches the AI model, and every action is audited.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Q[User question] --> S[Security check<br/>injection block + PII masking]
+    U[User: text or voice] --> STT[Speech-to-text]
+    STT --> S
+    U --> S[Security check<br/>injection block, PII mask]
     S --> I{Intent}
-    I -- static: greeting / help --> R1[Fixed reply<br/>no search, no cost]
-    I -- dynamic: document question --> H[Hybrid retrieval<br/>vector + BM25, RRF, domain filter]
-    H --> P[Child → Parent chunks]
-    P --> L[LLM answer<br/>grounded, cited]
-    L --> V[Citation check + output PII mask]
-    V --> A[Answer + sources]
-
-    subgraph Ingestion
-      D[data folder<br/>docx pdf xlsx pptx txt png] --> PR[Parsers per file type<br/>tables → markdown, images → vision]
-      PR --> C[Parent-child chunking<br/>+ metadata]
-      C --> E[Embeddings<br/>text-embedding-3-small]
-      E --> DB[(ChromaDB)]
-    end
-    DB --> H
+    I -- static --> R0[Fixed reply]
+    I -- dynamic --> RT[Router agent<br/>+ keyword guardrail<br/>splits mixed questions]
+    RT --> BA[Banking agent]
+    RT --> HA[Hospital agent]
+    BA --> T1[Tools: hybrid RAG search,<br/>calculator, dates,<br/>bank API]
+    HA --> T2[Tools: hybrid RAG search,<br/>calculator, dates,<br/>hospital API]
+    T2 -. write actions .-> AP[Human approval queue<br/>+ audit log]
+    BA --> RV[Reviewer agent<br/>checks numbers, periods, sources]
+    HA --> RV
+    RV -- problems --> BA
+    RV -- problems --> HA
+    RV -- approved --> A[Answer + sources<br/>+ text-to-speech]
 ```
 
-## How each part works
+## Layer 1 — Multi-format RAG
 
-| Stage | What it does | Why |
+| Part | What it does | Why |
 |---|---|---|
-| **Parsing** (`src/parsers.py`) | Word: text grouped by heading, tables kept whole, embedded images read. PDF: page text + tables. Excel: one table per sheet. PowerPoint: one section per slide. Images: read by a vision model (text, tables, chart values). | Every format becomes clean text with tables in markdown, so rows and columns survive. |
-| **Metadata** | Each piece carries `source`, `location` (page / sheet / slide / heading), `kind` (text/table/image), `domain` (banking/healthcare). | Precise citations and filtered search. |
-| **Parent-child chunking** (`src/chunker.py`) | Children (~400 chars, 80 overlap) are searched; their parent (whole section/table/slide) is sent to the LLM. Table children repeat the header row. | Sharp search + full context for answering. |
-| **Indexing** (`src/indexer.py`) | Children embedded with `text-embedding-3-small`, stored in ChromaDB (cosine). | Meaning-based search. |
-| **Security** (`src/guard.py`) | Blocks prompt-injection patterns; masks Aadhaar, PAN, card, phone, email; length limit. | Regulated data must not leak. |
-| **Static vs dynamic intent** (`src/guard.py`) | Greetings/help get a fixed reply. Document questions go to RAG, with a domain and a "wants numbers" flag. | Zero cost for small talk; better filtering for real questions. |
-| **Hybrid retrieval** (`src/retriever.py`) | Vector search + BM25 keyword search, merged with Reciprocal Rank Fusion; domain filter; table boost for number questions. | Vector catches meaning ("money back" → refund); BM25 catches exact terms (CTR, FIU-IND, ICU). |
-| **Grounded answer** (`src/answer.py`) | GPT-4o-mini, temperature 0, answers only from numbered sources, cites `[n]`, says "not found" instead of guessing, does simple calculations with working shown. Citations are verified. | Trustworthy, auditable answers. |
-| **Evaluation** (`eval/run_eval.py`) | Golden set of 15 document questions + 3 safety cases. | Every change is measured before it ships. |
+| Parsers (`src/parsers.py`) | Word (text by heading, tables, images in place), PDF (pages + tables), Excel (sheet tables), PowerPoint (slides), images (vision model) | Every format becomes clean text; tables stay tables; charts become numbers |
+| Parent-child chunking (`src/chunker.py`) | Search on ~400-char children, answer with the full parent; tables repeat headers | Sharp search, complete context |
+| Index (`src/indexer.py`) | `text-embedding-3-small` + ChromaDB | Search by meaning |
+| Security + intent (`src/guard.py`) | Injection blocking, PII masking, static vs dynamic intent, domain detection | Safe and cheap |
+| Hybrid retrieval (`src/retriever.py`) | Vector + BM25 merged with Reciprocal Rank Fusion, domain filter, table/image boost | Meaning and exact terms |
+| Grounded answer (`src/answer.py`) | Answers only from sources, cites `[n]`, says "not found" | No hallucination |
+| RAG eval (`eval/run_eval.py`) | 15 questions + 3 safety cases | **100% retrieval, 93% accuracy, 1.3 s** |
 
-## Evaluation results
+## Layer 2 — Agents
 
-| Metric | Score |
+| Part | What it does |
 |---|---|
-| Retrieval hit rate | 100% |
-| Answer accuracy | 93% |
-| Citation rate | 93% |
-| Safety checks (static / blocked / not found) | 100% |
-| Average latency | 1.3 s per question |
+| Tool agent (`agents/tool_agent.py`) | Function calling: search, safe calculator, today, days between dates (LLMs never do maths or dates themselves) |
+| Multi-agent (`agents/multi_agent.py`) | Router (fail-open, keyword guardrail, query decomposition) → specialist agents → reviewer with one retry; loop guard on repeated tool calls |
+| API tools (`agents/api_tools.py`, `apis/mock_services.py`) | FastAPI mock bank + hospital APIs; API key, timeouts, retry with backoff on GET only, clear error messages |
+| Human approval (`agents/approvals.py`) | Write actions are queued, never run by the agent; approve/reject from CLI or web; durable queue; audit log `requested → approved → executed` |
+| Voice + chat UI (`agent_app.py`) | Streamlit: mic input (Whisper with vocabulary hint), spoken answers, agent trace, approval buttons |
+| Service (`service.py`) | FastAPI: `/ask`, `/approvals`, `/metrics`, `/health`; bearer token; per-request latency, tokens and cost logged (PII masked) |
+| Agent eval (`eval/agent_eval.py`) | 9 end-to-end cases checking answers **and** agent traces (routing, tool use, approval, blocking) |
+| Deploy | `Dockerfile` + `docker-compose.yml` (mock API + agent service), non-root, key from `.env` |
 
-## Sample data
+## Real bugs found and fixed (from testing)
 
-`data/` holds 10 fictional files (Horizon Bank, CarePlus Hospital): annual report (Word with tables and a chart image), credit card terms (PDF), financials (Excel, 4 sheets), retail products (PowerPoint), KYC/AML policy (text), service charges notice (PNG image), health insurance claims policy (PDF), hospital tariff (Excel), admission/discharge policy (Word), health plans (PowerPoint).
+1. The LLM counted days between dates itself and was wrong → `days_between` tool.
+2. Chart values lost to balance-sheet tables → images kept inside their section + image boost.
+3. Agent wrote year-end figures as quarterly ones → reviewer agent checks periods and numbers.
+4. Agent invented a source file for a mixed question → router splits questions per domain.
+5. Router refused "2025" questions as "future" → today's date in the prompt + keyword guardrail + fail-open routing.
+6. Agent repeated the same search 10 times → loop guard + forced final answer.
+7. Approval queue lost on page reload → file-backed queue; approved actions run only from an allow-list.
 
 ## Run it
 
 ```bash
-python -m venv venv
-venv\Scripts\activate            # Windows  (macOS/Linux: source venv/bin/activate)
+python -m venv venv && venv\Scripts\activate
 pip install -r requirements.txt
-# create .env with:  OPENAI_API_KEY=your-key
+# .env:  OPENAI_API_KEY=your-key
 
-python src/chunker.py            # parse all files + parent-child chunks
-python src/indexer.py            # embeddings + ChromaDB
-python eval/run_eval.py          # quality report
-streamlit run app.py             # chat screen at http://localhost:8501
+python src/chunker.py && python src/indexer.py     # build the index
+python eval/run_eval.py                            # RAG quality
+
+uvicorn apis.mock_services:app --port 8000         # terminal 1: mock bank + hospital APIs
+python agents/multi_agent.py --api                 # terminal 2: agents in the terminal
+streamlit run agent_app.py                         # or: voice + chat screen
+uvicorn service:app --port 9000                    # or: web service (/docs, token agent-token-123)
+python eval/agent_eval.py                          # agent tests
+
+docker compose up --build                          # everything in containers
 ```
-
-New files can be uploaded from the app sidebar; click **Rebuild index**.
 
 ## Production next steps
 
-- Azure OpenAI + Azure AI Search for enterprise hosting; Azure Document Intelligence for scanned PDFs
-- Role-based access: filter chunks by the user's department in the metadata filter
-- Re-ranking model (cross-encoder) after hybrid retrieval
-- Incremental indexing (only re-embed changed files) and a scheduled sync from SharePoint
-- LLM-as-judge in the evaluation, plus monitoring of cost, latency and "not found" rate
+Azure OpenAI + Azure AI Search; role-based document access through metadata filters; conversation memory; approvals in a database with user identity (SSO); smaller model for routing and caching to cut the ~7.5 s multi-agent latency; tracing with OpenTelemetry; deployment on AKS or OpenShift with probes on `/health`.
 
 ## Tech stack
 
-Python · OpenAI (GPT-4o-mini, text-embedding-3-small, vision) · ChromaDB · BM25 · python-docx · pdfplumber · openpyxl · python-pptx · Streamlit
+Python · OpenAI (GPT-4o-mini, embeddings, Whisper, TTS, vision) · ChromaDB · BM25 · FastAPI · Streamlit · Docker
