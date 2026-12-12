@@ -1,0 +1,10 @@
+openai
+chromadb
+python-docx
+python-pptx
+openpyxl
+pandas
+pdfplumber
+pillow
+streamlit
+python-dotenv

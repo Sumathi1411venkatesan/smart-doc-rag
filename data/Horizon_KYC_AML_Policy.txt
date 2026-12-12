@@ -1,0 +1,25 @@
+HORIZON BANK - KYC AND ANTI-MONEY LAUNDERING (AML) POLICY - Version 4.2, January 2025
+
+1. PURPOSE
+This policy explains how Horizon Bank verifies customers and prevents money laundering and terrorist financing.
+
+2. CUSTOMER IDENTIFICATION
+Every new customer must submit an officially valid document (OVD): Aadhaar, passport, voter ID or driving licence, plus PAN or Form 60.
+Video KYC is allowed for savings accounts and personal loans.
+
+3. RISK CATEGORIES AND KYC RE-VERIFICATION
+- Low risk customers: re-KYC every 10 years
+- Medium risk customers: re-KYC every 8 years
+- High risk customers (including politically exposed persons): re-KYC every 2 years
+
+4. CASH TRANSACTION REPORTING
+All cash transactions of INR 10 lakh or more in a month must be reported to FIU-IND in the Cash Transaction Report (CTR) by the 15th of the next month.
+
+5. SUSPICIOUS TRANSACTIONS
+Suspicious transactions must be reported in a Suspicious Transaction Report (STR) within 7 days of the bank deciding the transaction is suspicious. Staff must never tell the customer that an STR has been filed (no tipping-off).
+
+6. RECORD KEEPING
+KYC records and transaction records must be kept for at least 5 years after the account is closed.
+
+7. ESCALATION
+Branch staff escalate concerns to the Branch AML Officer, who escalates to the Principal Officer (AML) at head office.
